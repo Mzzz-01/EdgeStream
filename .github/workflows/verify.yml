@@ -1,0 +1,42 @@
+name: Verify private EdgeStream delivery
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check the delivery fingerprint and unpack
+        shell: bash
+        run: |
+          echo '101d4d823c0c21a8f81489bc761df29b87009a6019e90be6aa7c2e2138b44ec6  edgestream-0.2.1-source.zip' | sha256sum -c -
+          python -m zipfile -e edgestream-0.2.1-source.zip .
+      - name: Build and test the local wheel
+        working-directory: edgestream-0.2.1
+        shell: bash
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python -m pip install dist/*.whl
+          python -m unittest discover -s verification
+          python verification/platform_run.py --wheel dist/*.whl --out platform-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: evidence-${{ matrix.os }}
+          path: edgestream-0.2.1/platform-results/
+          retention-days: 14
