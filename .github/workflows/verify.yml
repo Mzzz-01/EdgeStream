@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           echo 'd78e4ff43ee50e8414bf00011591d649d97803a53d33890572eb4fdb3575f62d  edgestream-0.4.0-source.zip' | sha256sum -c -
-          unzip -oq edgestream-0.4.0-source.zip
+          python -m zipfile -e edgestream-0.4.0-source.zip .
       - name: Test wheel, group takeover, recovery and dashboard
         shell: bash
         run: |
@@ -52,11 +52,11 @@ jobs:
         with:
           fetch-depth: 0
       - run: |
-          test "$(git rev-parse HEAD^^)" = c3607fbab31f67ec661ecacb2d9be1c540dd850e
-          test "$(git diff --name-only HEAD^^ HEAD^)" = edgestream-0.4.0-source.zip
+          test "$(git rev-parse HEAD^)" = 0e5722e12a6fc716cdbf183672b1eca0ec1fd221
+          test "$(git diff --name-only HEAD^^^ HEAD^^)" = edgestream-0.4.0-source.zip
           test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/verify.yml
           echo 'd78e4ff43ee50e8414bf00011591d649d97803a53d33890572eb4fdb3575f62d  edgestream-0.4.0-source.zip' | sha256sum -c -
-          unzip -oq edgestream-0.4.0-source.zip
+          python -m zipfile -e edgestream-0.4.0-source.zip .
           git rm edgestream-0.4.0-source.zip
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
