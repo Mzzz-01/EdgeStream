@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#18234a">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/screen.css">
+<title>EdgeStream Reliability Lab</title>
+<script src="/screen.js" defer></script>
+</head>
+<body>
+<header>
+  <div><p class="product">EdgeStream Reliability Lab</p><h1>Event stream monitor</h1></div>
+  <p class="environment">Local Kafka · Synthetic events</p>
+</header>
+<main>
+  <div class="toolbar">
+    <label for="runs">Experiment run</label>
+    <select id="runs"><option value="">Waiting for runs</option></select>
+    <span id="phase" role="status">Connecting</span>
+  </div>
+  <p id="message">Start a benchmark from the command line to populate this monitor.</p>
+  <div id="results" hidden>
+    <dl class="topology" id="topology"></dl>
+    <div class="metrics" id="metrics"></div>
+    <p id="method" class="method"></p>
+    <section class="plot">
+      <div class="sectionhead"><h2>Backlog over time</h2><p>Sampled acknowledgements minus observed event IDs</p></div>
+      <canvas id="timeline" aria-label="Sampled backlog over elapsed time" role="img"></canvas>
+    </section>
+    <div class="detail">
+      <section><h2>Partition offsets</h2>
+        <div class="scroll"><table><thead><tr><th scope="col">Partition</th><th scope="col">Log end</th><th scope="col">Committed</th><th scope="col">Lag</th></tr></thead><tbody id="offsets"></tbody></table></div>
+      </section>
+      <section><h2>Run events</h2><ol id="events"></ol></section>
+    </div>
+    <nav id="exports" aria-label="Exports" hidden>
+      <a id="json-link" download="summary.json">Download summary JSON</a>
+      <a id="csv-link" download="observed.csv">Download observed CSV</a>
+      <a id="attempts-link" download="attempts.csv" hidden>Download delivery attempts CSV</a>
+    </nav>
+  </div>
+</main>
+</body>
+</html>

@@ -1,21 +1,32 @@
-# EdgeStream · Private source handoff
+# EdgeStream Reliability Lab 0.3.0
 
-This repository preserves the supplied **0.2.1** source snapshot. The upload records delivery through the repository owner's account. It does not establish code authorship. The original test history is retained separately.
+## Consumer group takeover
 
-[Download the source archive](edgestream-0.2.1-source.zip) and verify its SHA-256 before unpacking.
-
-```text
-101d4d823c0c21a8f81489bc761df29b87009a6019e90be6aa7c2e2138b44ec6
-```
+Use Python 3.12 and Java 21. From the repository root in an activated virtual environment:
 
 ```sh
-python -m zipfile -e edgestream-0.2.1-source.zip .
-cd edgestream-0.2.1
+python -m pip install .
 python -m unittest discover -s verification
+python verification/campaign.py --out results
 ```
 
-The archive includes the Python package, dashboard, synthetic scenarios, verification scripts and third-party notices. Use the following instructions from inside the extracted directory. No public release or DOI has been issued here.
+Choose a new output directory each time. Add `--large` to run a million-event case first. Supply `--kafka-home PATH` to reuse a local Apache Kafka 4.4.0 distribution. Otherwise the script downloads and checks it. For a single trial against a disposable local broker:
 
+```sh
+python -m edgestream.takeover --broker 127.0.0.1:9092 --policy adaptive --events 4096 --cutoff 101 --out single
+```
+
+The controller waits for two consumers to own two partitions each. Worker 0 exits after its specified number of durable writes, before the last Kafka commit. Worker 1 must acquire all four partitions and drain the group. Each trial creates a unique topic. Use a disposable broker. Inspect summary.json, worker logs and sink.db directly. The existing dashboard displays the original streaming and recovery profiles.
+
+| Policy | Target records per commit |
+| --- | --- |
+| sync | 1 |
+| batch | 64 |
+| adaptive | 128 with at least 512 records remaining, 32 in the middle, 16 at 64 or fewer or after a commit of at least 25 ms |
+
+Remaining work is calculated from the known synthetic partition lengths. Partial polls and the forced cutoff can shorten batches. A larger batch may reduce commits while increasing replay exposure. Compare actual counts across policies at the same cutoff. Takeover time runs from the pre-exit log to the survivor's full assignment after offset lookup. Total time includes publication, recovery and process shutdown.
+
+The verifier checks committed offsets, SQLite integrity, event identity and one applied attempt per event. Synthetic integer IDs map to partition and offset within a fresh topic. The test uses one broker and shared local storage. It does not measure broker replication, long-term availability, or external side effects. Timing measurements depend on host scheduling and session timeout.
 
 
 This local prototype uses Apache Kafka to run reproducible advertising and community event streams. Workloads are synthetic. The dashboard shows reported metrics from the broker-backed runs and offers JSON and CSV downloads.
@@ -60,7 +71,7 @@ Each experiment creates a distinct topic and group. When reusing a broker, topic
 
 Latency starts just before submitting the event to the producer and ends at the first consumer poll that observes the record, measured using the same machine's monotonic clock. Throughput divides the observed unique count by elapsed time from the start of production until the last observation. The dashboard's sampled backlog is the acknowledgement count minus the count of unique observed event IDs, clamped at zero. Final partition lag instead comes from Kafka log-end offsets and committed group offsets. Restart recovery runs from the request to reopen the consumer to the last unique event observation.
 
-The 0.2.1 verification used the official Kafka archive with Java 21 on Windows Server 2025 and Ubuntu 24.04 hosted runner VMs, with additional macOS arm64 confirmation. Docker Compose is an optional setup path. The edgestream/assets/notices directory records upstream terms. Kafka, Java and the Python dependency are obtained separately.
+The 0.3.0 verification used the official Kafka archive with Java 21 on Windows Server 2025 and Ubuntu 24.04 hosted runner VMs, with additional macOS arm64 confirmation. Docker Compose is an optional setup path. The edgestream/assets/notices directory records upstream terms. Kafka, Java and the Python dependency are obtained separately.
 
 ### Reproduce the verified macOS broker setup without Docker
 
@@ -105,4 +116,4 @@ For a longer streaming trial, run `python -m edgestream.run advertising soak --b
 
 With the supplied wheel and Python 3.12, run `python -m pip install <wheel-file>` inside a virtual environment. The wheel includes the dashboard, both workloads and upstream notices. Kafka remains a separate installation. Use `edgestream-run`, `edgestream-recovery` and `edgestream-serve`, or the equivalent module commands shown above. Results default to the `runs` folder in the directory where a command runs.
 
-The 0.2.1 portable campaign uses `verification/platform_run.py`. After wheel installation, pass `--wheel <wheel-file> --out <new-directory>` to verify the installed copy. A separate disposable broker is started for client-link interruption.
+The 0.3.0 portable campaign uses `verification/platform_run.py`. After wheel installation, pass `--wheel <wheel-file> --out <new-directory>` to verify the installed copy. A separate disposable broker is started for client-link interruption.

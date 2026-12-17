@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "edgestream-reliability-lab"
+dynamic = ["version"]
+description = "Local Kafka recovery and event-stream experiment lab"
+requires-python = ">=3.12,<3.13"
+dependencies = ["confluent-kafka==2.16.2"]
+
+[project.scripts]
+edgestream-run = "edgestream.run:main"
+edgestream-recovery = "edgestream.recovery:main"
+edgestream-serve = "edgestream.serve:main"
+
+[tool.setuptools.packages.find]
+include = ["edgestream"]
+
+[tool.setuptools.dynamic]
+version = {attr = "edgestream.__version__"}
+
+[tool.setuptools.package-data]
+edgestream = ["assets/dashboard/*", "assets/examples/*", "assets/notices/*"]
