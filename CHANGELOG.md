@@ -1,3 +1,7 @@
+## 0.4.0 · 2026-12-17
+
+Add an opt-in transactional partition cursor, checked takeover, repeated paired runs and rollback tests. Preserve the original three policies.
+
 # Version history
 
 ## 0.3.0 · 2026-12-17

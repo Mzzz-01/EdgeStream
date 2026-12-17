@@ -1,4 +1,4 @@
-# EdgeStream Reliability Lab 0.3.0
+# EdgeStream Reliability Lab 0.4.0
 
 ## Consumer group takeover
 
@@ -10,10 +10,10 @@ python -m unittest discover -s verification
 python verification/campaign.py --out results
 ```
 
-Choose a new output directory each time. Add `--large` to run a million-event case first. Supply `--kafka-home PATH` to reuse a local Apache Kafka 4.4.0 distribution. Otherwise the script downloads and checks it. For a single trial against a disposable local broker:
+Choose a new output directory each time. Add `--large` to run two million-event cases (one million records each) first. Supply `--kafka-home PATH` to reuse a local Apache Kafka 4.4.0 distribution. Otherwise the script downloads and checks it. For a single trial against a disposable local broker:
 
 ```sh
-python -m edgestream.takeover --broker 127.0.0.1:9092 --policy adaptive --events 4096 --cutoff 101 --out single
+python -m edgestream.takeover --broker 127.0.0.1:9092 --policy checkpoint --events 4096 --cutoff 101 --out single
 ```
 
 The controller waits for two consumers to own two partitions each. Worker 0 exits after its specified number of durable writes, before the last Kafka commit. Worker 1 must acquire all four partitions and drain the group. Each trial creates a unique topic. Use a disposable broker. Inspect summary.json, worker logs and sink.db directly. The existing dashboard displays the original streaming and recovery profiles.
@@ -23,6 +23,11 @@ The controller waits for two consumers to own two partitions each. Worker 0 exit
 | sync | 1 |
 | batch | 64 |
 | adaptive | 128 with at least 512 records remaining, 32 in the middle, 16 at 64 or fewer or after a commit of at least 25 ms |
+| checkpoint | Same adaptive schedule plus a durable partition cursor and a checked seek on takeover |
+
+Use `--repeat 3` on the campaign to run three paired trials per cutoff. Batch and sync controls run once. The checkpoint mode updates the partition cursor in the same SQLite transaction as the effects and attempt ledger. A new owner checks every identity between the broker position and the cursor before assigning offsets and committing recovery. A missing effect, stale writer or gap aborts the run. Each topic requires a fresh sink. Do not reuse this protocol for external side effects or an unshared database.
+
+In summary.json, replays counts suppressed sink attempts and skipped counts verified positions bypassed on recovery. Add commits and recovery_commits for all successful offset calls. Takeover timing includes validation and recovery acknowledgement for checkpoint. A forward seek cannot establish that Kafka did no internal fetching.
 
 Remaining work is calculated from the known synthetic partition lengths. Partial polls and the forced cutoff can shorten batches. A larger batch may reduce commits while increasing replay exposure. Compare actual counts across policies at the same cutoff. Takeover time runs from the pre-exit log to the survivor's full assignment after offset lookup. Total time includes publication, recovery and process shutdown.
 
