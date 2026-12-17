@@ -1,5 +1,11 @@
 # EdgeStream Reliability Lab 0.4.0
 
+## Cite this version
+
+Zhu, Y. (2026). EdgeStream Reliability Lab: Verified Kafka Consumer Takeover (Version 0.4.0) [Computer software]. Zenodo. [10.5281/zenodo.25359181](https://doi.org/10.5281/zenodo.25359181)
+
+The public MIT source snapshot excludes Git history and workflow files. Third-party notices remain in the archive.
+
 ## Consumer group takeover
 
 Use Python 3.12 and Java 21. From the repository root in an activated virtual environment:
