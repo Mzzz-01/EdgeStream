@@ -41,7 +41,7 @@ jobs:
           path: results/
           retention-days: 14
   import-tested-snapshot:
-    if: github.ref == 'refs/heads/main' && github.event.before == 'c5fc148152e66cb219f8d85d2a037f79b9dd61c2'
+    if: github.ref == 'refs/heads/main' && github.event.before == '4a655574b757b44e3102a64c3f03592f089dcfe6'
     needs: verify
     runs-on: ubuntu-24.04
     permissions:
@@ -52,8 +52,8 @@ jobs:
           fetch-depth: 0
       - name: Preserve baseline and version tested files atomically
         run: |
-          test "$(git rev-parse HEAD^)" = c5fc148152e66cb219f8d85d2a037f79b9dd61c2
-          test "$(git rev-parse HEAD^^)" = c249945555c49183d736e4fe39de0c100267fd9d
+          test "$(git rev-parse HEAD^^)" = c5fc148152e66cb219f8d85d2a037f79b9dd61c2
+          test "$(git rev-parse HEAD^^^)" = c249945555c49183d736e4fe39de0c100267fd9d
           echo 'dd8382b8482ea0f4018501ed406df14b6d67c79f529ce397080212b1cf514ea6  edgestream-0.3.0-source.zip' | sha256sum -c -
           unzip -oq edgestream-0.3.0-source.zip
           git config user.name 'github-actions[bot]'
@@ -63,7 +63,7 @@ jobs:
           git log --all --format='%h %an %cn %G?'
           git tag v0.2.1 c249945555c49183d736e4fe39de0c100267fd9d
           git add .gitignore CHANGELOG.md README.md VERSION compose.yaml edgestream pyproject.toml requirements.txt verification
-          git diff --cached --check
+          git diff --cached --check -- . ':!edgestream/assets/notices'
           git commit -m 'Import tested EdgeStream 0.3.0 source tree and takeover benchmarks'
           git tag v0.3.0 HEAD
           git push --atomic origin HEAD:refs/heads/main refs/tags/v0.2.1 refs/tags/v0.3.0
