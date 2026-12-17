@@ -1,15 +1,15 @@
-name: Verify private EdgeStream delivery
+name: EdgeStream native verification
 on: [push, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   verify:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -21,22 +21,49 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Check the delivery fingerprint and unpack
+      - name: Verify staged sources before initial import
+        if: hashFiles('pyproject.toml') == ''
         shell: bash
         run: |
-          echo '101d4d823c0c21a8f81489bc761df29b87009a6019e90be6aa7c2e2138b44ec6  edgestream-0.2.1-source.zip' | sha256sum -c -
-          python -m zipfile -e edgestream-0.2.1-source.zip .
-      - name: Build and test the local wheel
-        working-directory: edgestream-0.2.1
+          echo 'dd8382b8482ea0f4018501ed406df14b6d67c79f529ce397080212b1cf514ea6  edgestream-0.3.0-source.zip' | sha256sum -c -
+          python -m zipfile -e edgestream-0.3.0-source.zip .
+      - name: Install wheel and exercise group takeover
         shell: bash
         run: |
           python -m pip wheel --no-deps --wheel-dir dist .
           python -m pip install dist/*.whl
-          python -m unittest discover -s verification
-          python verification/platform_run.py --wheel dist/*.whl --out platform-results
+          python -m unittest discover -s verification -v
+          python verification/campaign.py --out results
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: evidence-${{ matrix.os }}
-          path: edgestream-0.2.1/platform-results/
+          name: takeover-${{ matrix.os }}
+          path: results/
           retention-days: 14
+  import-tested-snapshot:
+    if: github.ref == 'refs/heads/main' && github.event.before == 'c5fc148152e66cb219f8d85d2a037f79b9dd61c2'
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Preserve baseline and version tested files atomically
+        run: |
+          test "$(git rev-parse HEAD^)" = c5fc148152e66cb219f8d85d2a037f79b9dd61c2
+          test "$(git rev-parse HEAD^^)" = c249945555c49183d736e4fe39de0c100267fd9d
+          echo 'dd8382b8482ea0f4018501ed406df14b6d67c79f529ce397080212b1cf514ea6  edgestream-0.3.0-source.zip' | sha256sum -c -
+          unzip -oq edgestream-0.3.0-source.zip
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git var GIT_AUTHOR_IDENT
+          git var GIT_COMMITTER_IDENT
+          git log --all --format='%h %an %cn %G?'
+          git tag v0.2.1 c249945555c49183d736e4fe39de0c100267fd9d
+          git add .gitignore CHANGELOG.md README.md VERSION compose.yaml edgestream pyproject.toml requirements.txt verification
+          git diff --cached --check
+          git commit -m 'Import tested EdgeStream 0.3.0 source tree and takeover benchmarks'
+          git tag v0.3.0 HEAD
+          git push --atomic origin HEAD:refs/heads/main refs/tags/v0.2.1 refs/tags/v0.3.0
