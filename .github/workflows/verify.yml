@@ -4,7 +4,6 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.event.before != '03eb2faca36b1ca1fa02665951e1494be06ae069'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -22,27 +21,29 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Verify staged sources before initial import
-        if: hashFiles('pyproject.toml') == ''
+      - name: Check staged candidate
+        if: hashFiles('edgestream-0.4.0-source.zip') != ''
         shell: bash
         run: |
-          echo 'dd8382b8482ea0f4018501ed406df14b6d67c79f529ce397080212b1cf514ea6  edgestream-0.3.0-source.zip' | sha256sum -c -
-          python -m zipfile -e edgestream-0.3.0-source.zip .
-      - name: Install wheel and exercise group takeover
+          echo 'd78e4ff43ee50e8414bf00011591d649d97803a53d33890572eb4fdb3575f62d  edgestream-0.4.0-source.zip' | sha256sum -c -
+          unzip -oq edgestream-0.4.0-source.zip
+      - name: Test wheel, group takeover, recovery and dashboard
         shell: bash
         run: |
           python -m pip wheel --no-deps --wheel-dir dist .
           python -m pip install dist/*.whl
           python -m unittest discover -s verification -v
-          python verification/campaign.py --out results
+          python verification/campaign.py --out results/takeover
+          python verification/platform_run.py --quick --wheel dist/*.whl --out results/regression
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: takeover-${{ matrix.os }}
+          name: validation-${{ matrix.os }}
           path: results/
           retention-days: 14
-  import-tested-snapshot:
-    if: github.ref == 'refs/heads/main' && github.event.before == '03eb2faca36b1ca1fa02665951e1494be06ae069'
+  retain-tested-version:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'Verify and retain EdgeStream 0.4.0'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -50,24 +51,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-      - name: Import exact sources verified in run 50056197416 and retain original archive
-        run: |
-          test "$(git rev-parse HEAD^)" = 03eb2faca36b1ca1fa02665951e1494be06ae069
+      - run: |
+          test "$(git rev-parse HEAD^^)" = c3607fbab31f67ec661ecacb2d9be1c540dd850e
+          test "$(git diff --name-only HEAD^^ HEAD^)" = edgestream-0.4.0-source.zip
           test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/verify.yml
-          test "$(git rev-parse HEAD^^^)" = c5fc148152e66cb219f8d85d2a037f79b9dd61c2
-          test "$(git rev-parse HEAD^^^^)" = c249945555c49183d736e4fe39de0c100267fd9d
-          echo 'dd8382b8482ea0f4018501ed406df14b6d67c79f529ce397080212b1cf514ea6  edgestream-0.3.0-source.zip' | sha256sum -c -
-          unzip -oq edgestream-0.3.0-source.zip
+          echo 'd78e4ff43ee50e8414bf00011591d649d97803a53d33890572eb4fdb3575f62d  edgestream-0.4.0-source.zip' | sha256sum -c -
+          unzip -oq edgestream-0.4.0-source.zip
+          git rm edgestream-0.4.0-source.zip
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git var GIT_AUTHOR_IDENT
           git var GIT_COMMITTER_IDENT
           git log --all --format='%h %an %cn %G?'
-          test "$(git rev-parse HEAD^^^^^)" = b067de6c36ce10d9e011142ed1e8c93db7012034
-          git tag v0.2.1 b067de6c36ce10d9e011142ed1e8c93db7012034
-          git add .gitignore CHANGELOG.md README.md VERSION compose.yaml edgestream pyproject.toml requirements.txt verification
-          git diff --cached --check -- . ':!edgestream/assets/notices'
-          git commit -m 'Import tested EdgeStream 0.3.0 source tree and takeover benchmarks'
-          git tag v0.3.0 HEAD
-          git push --atomic origin HEAD:refs/heads/main refs/tags/v0.3.0
-          git push origin refs/tags/v0.2.1
+          git add CHANGELOG.md README.md VERSION edgestream verification
+          git diff --cached --check
+          git commit -m 'Add transactional partition recovery and paired crash trials'
+          git tag v0.4.0 HEAD
+          git push --atomic origin HEAD:refs/heads/main refs/tags/v0.4.0
